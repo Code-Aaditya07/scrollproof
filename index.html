@@ -9,9 +9,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-view="start">
+<canvas id="ambient" width="24" height="24" aria-hidden="true"></canvas>
 <header>
   <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28">Scrollproof</a>
-  <button id="again" class="plain" hidden>Check another reel</button>
+  <button id="again" class="second" hidden>Check another reel</button>
 </header>
 
 <main>
@@ -19,35 +20,38 @@
     <div>
     <h1>Find the second they scroll away.</h1>
     <p class="lead">Add a reel before you post it. Scrollproof marks the dull moments, tells you what to fix, and plays you a tighter cut.</p>
-    <label id="drop" class="drop">
+    <label id="drop" class="drop glass">
       <input id="file" type="file" accept="video/*">
-      <span class="drop-main">Choose a reel</span>
+      <span class="main">Choose a reel</span>
       <span>or drop it here. Up to 3 minutes.</span>
     </label>
     <p class="under"><button data-sample class="link">Try the sample reel</button><span>Your video stays on this computer.</span></p>
     <p id="error" role="alert"></p>
     </div>
-    <button class="demo" data-sample><video src="sample/sample-reel.mp4#t=2.5" muted loop playsinline preload="metadata" aria-hidden="true"></video><span>Check this sample</span></button>
+    <button class="demo" data-sample><video src="sample/sample-reel.mp4#t=2.5" muted loop playsinline preload="metadata" aria-hidden="true"></video><span class="tray glass"><span class="bars" id="sample-bars" aria-hidden="true"><b></b></span>Check this sample</span></button>
   </section>
 
   <section id="reading" aria-live="polite">
+    <div class="reading-panel glass">
     <h2>Watching your reel</h2>
     <div class="bar"><i id="progress"></i></div>
     <p id="reading-note">Looking at every shot and listening for silence.</p>
+    </div>
   </section>
 
   <section id="result">
     <div class="stage">
-      <div class="screen"><div class="clip"><video id="video" playsinline></video></div></div>
-      <div class="modes" role="group" aria-label="Which version to play">
+      <div class="screen"><div class="clip"><video id="video" playsinline></video>
+        <div class="dock glass"><button id="play" class="main">Play</button><time id="clock">0.0 s</time></div></div></div>
+      <div class="modes glass" role="group" aria-label="Which version to play">
         <button data-mode="original" aria-pressed="true">Original</button>
         <button data-mode="tight" aria-pressed="false">Tightened</button>
       </div>
       <label id="zoom-row" class="check"><input id="zoom" type="checkbox" checked>Zoom in on long shots</label>
-      <button id="play" class="main">Play</button>
     </div>
 
     <div class="report">
+      <div class="panel glass">
       <div class="verdict">
         <div class="score"><b id="score">0</b><span>Pacing score</span></div>
         <div class="score after" id="after-box"><b id="after">0</b><span>Tightened</span></div>
@@ -61,9 +65,11 @@
           <div id="dead"></div>
           <i id="head"></i>
         </div>
-        <div class="scale"><span>0 s</span><span class="key"><i class="k-risk"></i>Likely to lose people <i class="k-mid"></i>Slipping <i class="k-hold"></i>Holding them <i class="k-dead"></i>Cut <i class="k-zoom"></i>Zoomed in</span><span id="end"></span></div>
+        <div class="scale"><span>0 s</span><span class="key"><span><i class="k-risk"></i>Likely to lose people</span><span><i class="k-mid"></i>Slipping</span><span><i class="k-hold"></i>Holding them</span><span><i class="k-dead"></i>Cut</span><span><i class="k-zoom"></i>Zoomed in</span></span><span id="end"></span></div>
       </div>
 
+      </div>
+      <div class="panel glass">
       <h2 id="fix-head">What to fix first</h2>
       <ol id="fixes"></ol>
 
@@ -73,6 +79,7 @@
         <span id="status" role="status"></span>
       </div>
       <p class="honest">The score is an estimate from movement, cuts and sound. It can't judge your topic, your words or your audience.</p>
+      </div>
     </div>
   </section>
 </main>

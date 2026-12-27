@@ -1,4 +1,6 @@
 import { analyse, RULES, zoomAt } from './analyse.js';
+import { ambient } from './ambient.js';
+import { SAMPLE_RISK } from './sample-risk.js';
 import { readVideo } from './read-video.js';
 import { saveTightened, ZOOM } from './save-video.js';
 
@@ -7,10 +9,21 @@ const video = $('video');
 const modes = [...document.querySelectorAll('[data-mode]')];
 const state = { url: null, name: 'reel', result: null, mode: 'original', stopAt: null, saving: false };
 
+const demo = document.querySelector('.demo video');
+const glow = ambient($('ambient'));
+const playDemo = () => {
+  glow(demo);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) demo.play().catch(() => {});
+};
+
 const show = view => {
   document.body.dataset.view = view;
   $('again').hidden = view !== 'result';
+  if (view === 'start') playDemo();
+  else demo.pause();
+  if (view === 'result') glow(video);
 };
+const colour = v => (v >= RULES.risky ? '#ff6b47' : v >= 0.3 ? '#f2bd55' : '#45c9b1');
 const secs = v => `${v.toFixed(1)} s`;
 
 const ERRORS = {
@@ -123,16 +136,19 @@ function drawGraph() {
   const bar = (w * RULES.step) / r.duration;
   r.risk.forEach((v, i) => {
     const tall = 5 + v * (h - 22);
-    g.fillStyle = v >= RULES.risky ? '#ff5a36' : v >= 0.3 ? '#d9a441' : '#2f8f83';
-    g.fillRect(i * bar, h - tall, Math.max(1, bar - (bar > 4 ? 1.5 : 0.4)), tall);
+    g.fillStyle = colour(v);
+    g.beginPath();
+    g.roundRect(i * bar, h - tall, Math.max(1, bar - (bar > 4 ? 1.5 : 0.4)), tall, bar > 4 ? [2, 2, 0, 0] : 0);
+    g.fill();
   });
-  g.fillStyle = '#14202b';
+  g.fillStyle = '#fff';
   for (const t of r.cuts) g.fillRect((t / r.duration) * w - 1, 0, 2, 9);
 }
 
 function moveHead(t) {
   const d = state.result.duration;
   $('head').style.left = `${Math.min(100, (t / d) * 100)}%`;
+  $('clock').textContent = secs(t);
   $('line').setAttribute('aria-valuenow', t.toFixed(1));
   $('line').setAttribute('aria-valuetext', secs(t));
 }
@@ -234,7 +250,16 @@ const trySample = async () => {
   } catch { $('error').textContent = ERRORS.sample; }
 };
 document.querySelectorAll('[data-sample]').forEach(b => b.addEventListener('click', trySample));
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelector('.demo video').play().catch(() => {});
+
+// The small graph on the sample is its real result, worked out ahead of time.
+$('sample-bars').append(...SAMPLE_RISK.map(v => {
+  const i = document.createElement('i');
+  i.style.height = `${6 + v * 94}%`;
+  i.style.background = colour(v);
+  return i;
+}));
+demo.addEventListener('timeupdate', () => { $('sample-bars').firstChild.style.left = `${(demo.currentTime / (demo.duration || 1)) * 100}%`; });
+playDemo();
 addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
 addEventListener('drop', e => {
@@ -245,12 +270,13 @@ addEventListener('drop', e => {
 });
 $('again').addEventListener('click', () => { video.pause(); show('start'); });
 $('play').addEventListener('click', togglePlay);
+video.addEventListener('click', togglePlay);
 $('zoom').addEventListener('change', renderTight);
 $('save').addEventListener('click', save);
 $('copy').addEventListener('click', copy);
 modes.forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); state.stopAt = null; play(0); }));
-video.addEventListener('play', () => { $('play').textContent = 'Pause'; follow(); });
-video.addEventListener('pause', () => { $('play').textContent = 'Play'; });
+video.addEventListener('play', () => { $('play').textContent = 'Pause'; video.parentElement.classList.add('playing'); follow(); });
+video.addEventListener('pause', () => { $('play').textContent = 'Play'; video.parentElement.classList.remove('playing'); });
 video.addEventListener('seeked', () => { if (state.result) { frameZoom(); moveHead(video.currentTime); } });
 
 const line = $('line');
