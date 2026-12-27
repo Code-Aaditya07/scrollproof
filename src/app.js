@@ -1,6 +1,6 @@
-import { analyse, RULES } from './analyse.js';
+import { analyse, RULES, zoomAt } from './analyse.js';
 import { readVideo } from './read-video.js';
-import { saveTightened } from './save-video.js';
+import { saveTightened, ZOOM } from './save-video.js';
 
 const $ = id => document.getElementById(id);
 const video = $('video');
@@ -41,11 +41,13 @@ async function start(blob, name) {
 
 function summary(r) {
   const removed = r.duration - r.durationAfter;
+  const n = r.zooms.length;
+  const zooms = !n || !$('zoom').checked ? '' : n === 1 ? ' One zoom breaks up a long shot.' : ` ${n} zooms break up the long shots.`;
   if (r.dead.length) {
     const places = r.dead.length === 1 ? 'one place' : `${r.dead.length} places`;
-    return `Your reel goes dead in ${places}. Cutting ${r.dead.length === 1 ? 'it' : 'them'} takes the reel from ${secs(r.duration)} to ${secs(r.durationAfter)}, which is ${secs(removed)} shorter.`;
+    return `Your reel goes dead in ${places}. Cutting ${r.dead.length === 1 ? 'it' : 'them'} takes the reel from ${secs(r.duration)} to ${secs(r.durationAfter)}, which is ${secs(removed)} shorter.${zooms}`;
   }
-  if (r.fixes.length) return 'There is no dead air to cut, but some moments hold still for too long.';
+  if (r.fixes.length) return `There is no dead air to cut, but some moments hold still for too long.${zooms}`;
   return 'No dead air and no shot that drags. The pacing is ready to post.';
 }
 
@@ -53,18 +55,9 @@ function render(data) {
   const r = state.result;
   video.src = state.url;
   $('score').textContent = r.score;
-  $('after').textContent = r.scoreAfter;
-  $('after-box').hidden = !r.dead.length;
-  $('summary').textContent = summary(r) + (r.hasSound ? '' : ' No sound was found, so this looks at the picture only.');
   $('end').textContent = secs(r.duration);
   $('line').setAttribute('aria-valuemax', r.duration.toFixed(1));
   $('strip').replaceChildren(...data.thumbs);
-  $('dead').replaceChildren(...r.dead.map(d => {
-    const i = document.createElement('i');
-    i.style.left = `${(d.from / r.duration) * 100}%`;
-    i.style.width = `${((d.to - d.from) / r.duration) * 100}%`;
-    return i;
-  }));
   $('fix-head').hidden = !r.fixes.length;
   $('fixes').replaceChildren(...r.fixes.map(f => {
     const li = document.createElement('li');
@@ -80,12 +73,40 @@ function render(data) {
     li.append(b);
     return li;
   }));
-  modes[1].disabled = !r.dead.length;
-  $('save').hidden = !r.dead.length;
+  $('zoom-row').hidden = !r.zooms.length;
+  renderTight();
   $('copy').hidden = !r.fixes.length;
   $('status').textContent = '';
   setMode('original');
   moveHead(0);
+}
+
+const zoomsOn = () => ($('zoom').checked ? state.result.zooms : []);
+const tightScore = () => ($('zoom').checked ? state.result.scoreAfter : state.result.scoreCut);
+
+/** Everything that depends on whether zooms are on. */
+function renderTight() {
+  const r = state.result;
+  const mark = (tag, d) => {
+    const el = document.createElement(tag);
+    el.style.left = `${(d.from / r.duration) * 100}%`;
+    el.style.width = `${((d.to - d.from) / r.duration) * 100}%`;
+    return el;
+  };
+  const changes = r.dead.length + zoomsOn().length > 0;
+  $('dead').replaceChildren(...zoomsOn().map(z => mark('b', z)), ...r.dead.map(d => mark('i', d)));
+  $('after').textContent = tightScore();
+  $('after-box').hidden = !changes;
+  $('summary').textContent = summary(r) + (r.hasSound ? '' : ' No sound was found, so this looks at the picture only.');
+  modes[1].disabled = !changes;
+  $('save').hidden = !changes;
+  if (!changes) setMode('original');
+  frameZoom();
+}
+
+function frameZoom() {
+  const on = state.mode === 'tight' && zoomAt(zoomsOn(), video.currentTime);
+  video.style.transform = on ? `scale(${ZOOM})` : '';
 }
 
 function drawGraph() {
@@ -119,6 +140,7 @@ function moveHead(t) {
 function setMode(mode) {
   state.mode = mode;
   modes.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  if (state.result) frameZoom();
 }
 
 function follow() {
@@ -130,6 +152,7 @@ function follow() {
     else if (d) { video.currentTime = d.to; t = d.to; }
   }
   if (state.stopAt !== null && t >= state.stopAt) { video.pause(); state.stopAt = null; }
+  frameZoom();
   moveHead(t);
   if (!video.paused) requestAnimationFrame(follow);
 }
@@ -169,7 +192,7 @@ async function save() {
   $('save').disabled = true;
   $('again').disabled = true;
   try {
-    const { blob, ext } = await saveTightened(state.url, state.result.keep, p => {
+    const { blob, ext } = await saveTightened(state.url, state.result.keep, zoomsOn(), p => {
       $('status').textContent = `Saving, ${Math.round(p * 100)}%. Keep this tab open.`;
     });
     const a = document.createElement('a');
@@ -188,7 +211,7 @@ async function save() {
 
 async function copy() {
   const r = state.result;
-  const text = [`${state.name}: pacing score ${r.score}${r.dead.length ? `, ${r.scoreAfter} after the cuts` : ''}`,
+  const text = [`${state.name}: pacing score ${r.score}${modes[1].disabled ? '' : `, ${tightScore()} tightened`}`,
     ...r.fixes.map(f => `${f.from.toFixed(1)} to ${secs(f.to)}: ${f.title}. ${f.why}`)].join('\n');
   try {
     await navigator.clipboard.writeText(text);
@@ -222,12 +245,13 @@ addEventListener('drop', e => {
 });
 $('again').addEventListener('click', () => { video.pause(); show('start'); });
 $('play').addEventListener('click', togglePlay);
+$('zoom').addEventListener('change', renderTight);
 $('save').addEventListener('click', save);
 $('copy').addEventListener('click', copy);
 modes.forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); state.stopAt = null; play(0); }));
 video.addEventListener('play', () => { $('play').textContent = 'Pause'; follow(); });
 video.addEventListener('pause', () => { $('play').textContent = 'Play'; });
-video.addEventListener('seeked', () => state.result && moveHead(video.currentTime));
+video.addEventListener('seeked', () => { if (state.result) { frameZoom(); moveHead(video.currentTime); } });
 
 const line = $('line');
 const fromPointer = e => {

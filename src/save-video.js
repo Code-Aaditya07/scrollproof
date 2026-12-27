@@ -1,9 +1,13 @@
 // Records the kept parts of a video into a new file, in the browser, in real time.
+import { zoomAt } from './analyse.js';
 import { openVideo, seek } from './read-video.js';
+
+export const ZOOM = 1.12;
+export const ZOOM_Y = 0.42; // a little above the middle, where faces usually are
 
 const TYPES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
 
-export async function saveTightened(url, keep, onProgress = () => {}) {
+export async function saveTightened(url, keep, zooms, onProgress = () => {}) {
   const type = window.MediaRecorder && TYPES.find(t => MediaRecorder.isTypeSupported(t));
   if (!type) throw new Error('unsupported');
 
@@ -13,6 +17,11 @@ export async function saveTightened(url, keep, onProgress = () => {}) {
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   const g = canvas.getContext('2d');
+  const draw = () => {
+    const { width: w, height: h } = canvas;
+    const z = zoomAt(zooms, video.currentTime) ? ZOOM : 1;
+    g.drawImage(video, (w - w / z) / 2, (h - h / z) * ZOOM_Y, w / z, h / z, 0, 0, w, h);
+  };
   const audio = new AudioContext();
   await audio.resume();
   const out = audio.createMediaStreamDestination();
@@ -29,12 +38,12 @@ export async function saveTightened(url, keep, onProgress = () => {}) {
   try {
     for (const k of keep) {
       await seek(video, k.from);
-      g.drawImage(video, 0, 0);
+      draw();
       await video.play();
       if (rec.state === 'inactive') rec.start(250); else rec.resume();
       await new Promise(resolve => {
         const tick = () => {
-          g.drawImage(video, 0, 0);
+          draw();
           onProgress(Math.min(1, (done + video.currentTime - k.from) / total));
           if (video.currentTime >= k.to - 0.015 || video.ended) resolve();
           else requestAnimationFrame(tick);

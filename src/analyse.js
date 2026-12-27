@@ -7,11 +7,14 @@ export const RULES = {
   lively: 0.045,        // average pixel change above this looks busy
   cut: 0.11,            // pixel change needed to count as a cut...
   cutRatio: 2.6,        // ...and how far it must stand out from its neighbours
+  jump: 0.05,           // a smaller change also counts, such as a sudden zoom...
+  jumpRatio: 8,         // ...if everything around it is nearly still
   quietDb: -50,         // quieter than this is silence in any video
   quietBelowPeakDb: 32, // or this far below the video's own loud parts
   minDead: 0.6,         // shortest dead stretch worth cutting
   pad: 0.12,            // breathing room left on each side of a removed stretch
   longShot: 3.5,        // a shot longer than this needs a change
+  zoomEvery: 2.5,       // a long shot changes size about this often
   dark: 0.09,           // average brightness that reads as a black screen
   risky: 0.5,
 };
@@ -49,11 +52,12 @@ export function loudness(samples, rate, count, step = RULES.step) {
 export function findCuts(change, rules = RULES) {
   const cuts = [];
   for (let i = 1; i < change.length; i++) {
-    if (change[i] < rules.cut) continue;
+    if (change[i] < rules.jump) continue;
     const near = [];
     for (let j = Math.max(1, i - 4); j <= Math.min(change.length - 1, i + 4); j++) if (j !== i) near.push(change[j]);
     const last = cuts[cuts.length - 1];
-    if (change[i] > rules.cutRatio * Math.max(median(near), 0.004) && (last === undefined || i - last > 1)) cuts.push(i);
+    const ratio = change[i] / Math.max(median(near), 0.004);
+    if (ratio > (change[i] >= rules.cut ? rules.cutRatio : rules.jumpRatio) && (last === undefined || i - last > 1)) cuts.push(i);
   }
   return cuts;
 }
@@ -142,7 +146,12 @@ export function analyse({ frames, db, duration }, rules = RULES) {
   const keep = keepRanges(removable, duration);
   const kept = steps.filter(s => !removable.some(d => s.t >= d.from && s.t < d.to));
   const joined = kept.map((s, i) => (i && s.t - kept[i - 1].t > step * 1.5 ? { ...s, cut: true } : s));
-  const riskAfter = riskOf(joined, Boolean(db), rules);
+  const riskCut = riskOf(joined, Boolean(db), rules);
+
+  const shots = longShots(steps, removable, duration, rules);
+  const zooms = shots.flatMap(s => zoomRanges(s, rules));
+  const zoomed = joined.map((s, i) => (i && zoomAt(zooms, s.t) !== zoomAt(zooms, joined[i - 1].t) ? { ...s, cut: true } : s));
+  const riskZoom = riskOf(zoomed, Boolean(db), rules);
 
   return {
     duration,
@@ -152,10 +161,12 @@ export function analyse({ frames, db, duration }, rules = RULES) {
     dead: removable,
     keep,
     score: scoreOf(risk, rules),
-    scoreAfter: scoreOf(riskAfter, rules),
+    zooms,
+    scoreCut: scoreOf(riskCut, rules),   // dead air removed
+    scoreAfter: scoreOf(riskZoom, rules), // dead air removed and zooms added
     durationAfter: keep.reduce((s, k) => s + k.to - k.from, 0),
     hasSound: Boolean(db),
-    fixes: findFixes({ steps, dead: removable, duration, hasSound: Boolean(db) }, rules),
+    fixes: findFixes({ steps, shots, dead: removable, duration, hasSound: Boolean(db) }, rules),
   };
 }
 
@@ -170,7 +181,28 @@ export function keepRanges(dead, duration) {
   return out;
 }
 
-function findFixes({ steps, dead, duration, hasSound }, rules) {
+/** Shots that hold too long without enough movement, with the steps that survive the cuts. */
+function longShots(steps, dead, duration, rules) {
+  const marks = [0, ...steps.filter(s => s.cut).map(s => s.t), duration];
+  return marks.slice(1).map((to, i) => {
+    const from = marks[i];
+    const inside = steps.filter(s => s.t >= from && s.t < to && !dead.some(d => s.t >= d.from && s.t < d.to));
+    return { from, to, inside, length: inside.length * rules.step };
+  }).filter(s => s.length > rules.longShot && mean(s.inside.map(x => x.motion)) <= rules.lively);
+}
+
+/** Splits a long shot into even parts and zooms in on every second one. */
+function zoomRanges({ to, inside, length }, rules) {
+  const parts = Math.max(2, Math.round(length / rules.zoomEvery));
+  const at = i => (i >= parts ? to : inside[Math.round((i * inside.length) / parts)].t);
+  const out = [];
+  for (let i = 1; i < parts; i += 2) out.push({ from: at(i), to: at(i + 1) });
+  return out;
+}
+
+export const zoomAt = (zooms, t) => zooms.some(z => t >= z.from && t < z.to);
+
+function findFixes({ steps, shots, dead, duration, hasSound }, rules) {
   const fixes = [];
   const overlapsDead = (a, b) => dead.some(d => Math.min(b, d.to) - Math.max(a, d.from) > (b - a) * 0.5);
 
@@ -211,13 +243,7 @@ function findFixes({ steps, dead, duration, hasSound }, rules) {
     }
   }
 
-  const marks = [0, ...steps.filter(s => s.cut).map(s => s.t), duration];
-  for (let i = 1; i < marks.length; i++) {
-    const from = marks[i - 1];
-    const to = marks[i];
-    const inside = steps.filter(s => s.t >= from && s.t < to && !dead.some(d => s.t >= d.from && s.t < d.to));
-    const length = inside.length * rules.step;
-    if (length <= rules.longShot || mean(inside.map(s => s.motion)) > rules.lively) continue;
+  for (const { from, to, length } of shots) {
     fixes.push({
       kind: 'shot', from, to,
       title: `Break up a ${secs(to - from)} shot`,

@@ -14,7 +14,7 @@ Editors find out a reel was boring after it is posted, from a retention graph. B
 
 1. Add a reel, or press **Try the sample reel**.
 2. See a timeline of where people are likely to leave, with the most important fixes first.
-3. Press **Tightened** to watch the same reel with its dead moments skipped.
+3. Press **Tightened** to watch the same reel with its dead moments skipped and quick zooms added to shots that drag.
 4. Save the tightened video.
 
 There is no account and no upload. The video is read, scored and saved inside your browser.
@@ -28,6 +28,7 @@ There is no account and no upload. The video is read, scored and saved inside yo
 | Find cuts | Marks changes that stand out from the moments around them |
 | Score | Combines stillness, silence and time since the last cut. The first 3 seconds count for 40% |
 | Tighten | Removes a moment only when nothing moves **and** nothing is heard, so speech over a still shot is never cut |
+| Zoom | Splits a long, still shot into parts of about 2.5 seconds and zooms in on every second part. You can turn this off |
 
 For a reel with no sound, it can only judge the picture. The rules are in [`src/analyse.js`](src/analyse.js) and have their own tests.
 

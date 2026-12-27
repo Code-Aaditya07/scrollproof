@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyse, findCuts, frameChange, keepRanges, loudness, RULES } from '../src/analyse.js';
+import { analyse, findCuts, frameChange, keepRanges, loudness, RULES, zoomAt } from '../src/analyse.js';
 
 const STEP = RULES.step;
 const N = 300;
@@ -29,6 +29,12 @@ test('identical frames have no change and opposite frames have full change', () 
 test('a jump between shots is a cut, steady fast motion is not', () => {
   assert.deepEqual(findCuts([0, .01, .01, .4, .01, .01]), [3]);
   assert.deepEqual(findCuts([0, .2, .21, .2, .22, .2, .21]), []);
+});
+
+test('a sudden zoom in a still shot counts, a caption popping in does not', () => {
+  assert.deepEqual(findCuts([0, .004, .004, .1, .004, .004]), [3]);
+  assert.deepEqual(findCuts([0, .004, .004, .025, .004, .004]), []);
+  assert.deepEqual(findCuts([0, .03, .03, .1, .03, .03]), []);
 });
 
 test('silence is far quieter than a tone', () => {
@@ -68,6 +74,21 @@ test('a frozen video without sound is not wiped out', () => {
   const r = analyse(video([{ secs: 6 }], false));
   assert.deepEqual(r.dead, []);
   assert.equal(r.durationAfter, 6);
+});
+
+test('a long still shot with speech gets zooms and a better score', () => {
+  const r = analyse(video([{ secs: 6, loud: true }]));
+  assert.equal(r.zooms.length, 1);
+  assert.ok(r.zooms[0].from >= 2 && r.zooms[0].to <= 6);
+  assert.equal(zoomAt(r.zooms, 0.5), false);
+  assert.ok(r.scoreAfter > r.scoreCut);
+});
+
+test('short or lively shots are left alone', () => {
+  assert.deepEqual(analyse(video([{ secs: 3, loud: true }])).zooms, []);
+  const busy = analyse(video([{ secs: 8, moving: true, loud: true }]));
+  assert.deepEqual(busy.zooms, []);
+  assert.equal(busy.scoreAfter, busy.scoreCut);
 });
 
 test('kept parts and removed parts add up to the whole video', () => {

@@ -38,18 +38,19 @@
 
   <section id="result">
     <div class="stage">
-      <div class="screen"><video id="video" playsinline></video></div>
+      <div class="screen"><div class="clip"><video id="video" playsinline></video></div></div>
       <div class="modes" role="group" aria-label="Which version to play">
         <button data-mode="original" aria-pressed="true">Original</button>
         <button data-mode="tight" aria-pressed="false">Tightened</button>
       </div>
+      <label id="zoom-row" class="check"><input id="zoom" type="checkbox" checked>Zoom in on long shots</label>
       <button id="play" class="main">Play</button>
     </div>
 
     <div class="report">
       <div class="verdict">
         <div class="score"><b id="score">0</b><span>Pacing score</span></div>
-        <div class="score after" id="after-box"><b id="after">0</b><span>After the cuts</span></div>
+        <div class="score after" id="after-box"><b id="after">0</b><span>Tightened</span></div>
         <p id="summary"></p>
       </div>
 
@@ -60,7 +61,7 @@
           <div id="dead"></div>
           <i id="head"></i>
         </div>
-        <div class="scale"><span>0 s</span><span class="key"><i class="k-risk"></i>Likely to lose people <i class="k-mid"></i>Slipping <i class="k-hold"></i>Holding them <i class="k-dead"></i>Removed when tightened</span><span id="end"></span></div>
+        <div class="scale"><span>0 s</span><span class="key"><i class="k-risk"></i>Likely to lose people <i class="k-mid"></i>Slipping <i class="k-hold"></i>Holding them <i class="k-dead"></i>Cut <i class="k-zoom"></i>Zoomed in</span><span id="end"></span></div>
       </div>
 
       <h2 id="fix-head">What to fix first</h2>
