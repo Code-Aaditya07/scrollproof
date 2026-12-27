@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scrollproof</title>
+<meta name="description" content="Find where viewers are likely to scroll away from your reel, before you post it. Your video never leaves your computer.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="start">
+<header>
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28">Scrollproof</a>
+  <button id="again" class="plain" hidden>Check another reel</button>
+</header>
+
+<main>
+  <section id="start">
+    <div>
+    <h1>Find the second they scroll away.</h1>
+    <p class="lead">Add a reel before you post it. Scrollproof marks the dull moments, tells you what to fix, and plays you a tighter cut.</p>
+    <label id="drop" class="drop">
+      <input id="file" type="file" accept="video/*">
+      <span class="drop-main">Choose a reel</span>
+      <span>or drop it here. Up to 3 minutes.</span>
+    </label>
+    <p class="under"><button data-sample class="link">Try the sample reel</button><span>Your video stays on this computer.</span></p>
+    <p id="error" role="alert"></p>
+    </div>
+    <button class="demo" data-sample><video src="sample/sample-reel.mp4#t=2.5" muted loop playsinline preload="metadata" aria-hidden="true"></video><span>Check this sample</span></button>
+  </section>
+
+  <section id="reading" aria-live="polite">
+    <h2>Watching your reel</h2>
+    <div class="bar"><i id="progress"></i></div>
+    <p id="reading-note">Looking at every shot and listening for silence.</p>
+  </section>
+
+  <section id="result">
+    <div class="stage">
+      <div class="screen"><video id="video" playsinline></video></div>
+      <div class="modes" role="group" aria-label="Which version to play">
+        <button data-mode="original" aria-pressed="true">Original</button>
+        <button data-mode="tight" aria-pressed="false">Tightened</button>
+      </div>
+      <button id="play" class="main">Play</button>
+    </div>
+
+    <div class="report">
+      <div class="verdict">
+        <div class="score"><b id="score">0</b><span>Pacing score</span></div>
+        <div class="score after" id="after-box"><b id="after">0</b><span>After the cuts</span></div>
+        <p id="summary"></p>
+      </div>
+
+      <div class="line-wrap">
+        <div id="line" role="slider" tabindex="0" aria-label="Position in the reel" aria-valuemin="0">
+          <div id="strip"></div>
+          <canvas id="graph"></canvas>
+          <div id="dead"></div>
+          <i id="head"></i>
+        </div>
+        <div class="scale"><span>0 s</span><span class="key"><i class="k-risk"></i>Likely to lose people <i class="k-mid"></i>Slipping <i class="k-hold"></i>Holding them <i class="k-dead"></i>Removed when tightened</span><span id="end"></span></div>
+      </div>
+
+      <h2 id="fix-head">What to fix first</h2>
+      <ol id="fixes"></ol>
+
+      <div class="actions">
+        <button id="save" class="second">Save tightened video</button>
+        <button id="copy" class="second">Copy fix list</button>
+        <span id="status" role="status"></span>
+      </div>
+      <p class="honest">The score is an estimate from movement, cuts and sound. It can't judge your topic, your words or your audience.</p>
+    </div>
+  </section>
+</main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
