@@ -35,12 +35,22 @@ export async function saveTightened(url, keep, zooms, onProgress = () => {}) {
 
   const total = keep.reduce((s, k) => s + k.to - k.from, 0);
   let done = 0;
+  let running = false;
+  // Browsers stop drawing hidden tabs, so wait until the person comes back.
+  const onVisibility = () => {
+    if (!running) return;
+    if (document.hidden) { rec.pause(); video.pause(); }
+    else video.play().then(() => rec.state === 'paused' && running && rec.resume()).catch(() => {});
+  };
+  document.addEventListener('visibilitychange', onVisibility);
   try {
     for (const k of keep) {
       await seek(video, k.from);
       draw();
       await video.play();
       if (rec.state === 'inactive') rec.start(250); else rec.resume();
+      running = true;
+      if (document.hidden) onVisibility();
       await new Promise(resolve => {
         const tick = () => {
           draw();
@@ -50,11 +60,13 @@ export async function saveTightened(url, keep, zooms, onProgress = () => {}) {
         };
         tick();
       });
+      running = false;
       rec.pause();
       video.pause();
       done += k.to - k.from;
     }
   } finally {
+    document.removeEventListener('visibilitychange', onVisibility);
     if (rec.state !== 'inactive') { rec.stop(); await stopped; }
     audio.close();
     video.removeAttribute('src');

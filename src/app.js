@@ -1,7 +1,8 @@
 import { analyse, RULES, zoomAt } from './analyse.js';
+import { breakdown, openingNotes, quality, swipeRisk } from './content.js';
 import { ambient } from './ambient.js';
 import { SAMPLE_RISK } from './sample-risk.js';
-import { readVideo } from './read-video.js';
+import { openVideo, readVideo, seek } from './read-video.js';
 import { saveTightened, ZOOM } from './save-video.js';
 
 const $ = id => document.getElementById(id);
@@ -45,6 +46,7 @@ async function start(blob, name) {
     render(data);
     show('result');
     drawGraph();
+    drawCover();
     window.scrollTo(0, 0);
   } catch (e) {
     show('start');
@@ -71,7 +73,9 @@ function render(data) {
   $('end').textContent = secs(r.duration);
   $('line').setAttribute('aria-valuemax', r.duration.toFixed(1));
   $('strip').replaceChildren(...data.thumbs);
-  $('fix-head').hidden = !r.fixes.length;
+  $('no-fixes').hidden = r.fixes.length > 0;
+  renderContent(data);
+  pickTab('fixes');
   $('fixes').replaceChildren(...r.fixes.map(f => {
     const li = document.createElement('li');
     const b = document.createElement('button');
@@ -88,7 +92,6 @@ function render(data) {
   }));
   $('zoom-row').hidden = !r.zooms.length;
   renderTight();
-  $('copy').hidden = !r.fixes.length;
   $('status').textContent = '';
   setMode('original');
   moveHead(0);
@@ -112,6 +115,7 @@ function renderTight() {
   $('after-box').hidden = !changes;
   $('summary').textContent = summary(r) + (r.hasSound ? '' : ' No sound was found, so this looks at the picture only.');
   modes[1].disabled = !changes;
+  renderSwipe(changes);
   $('save').hidden = !changes;
   if (!changes) setMode('original');
   frameZoom();
@@ -120,6 +124,90 @@ function renderTight() {
 function frameZoom() {
   const on = state.mode === 'tight' && zoomAt(zoomsOn(), video.currentTime);
   video.style.transform = on ? `scale(${ZOOM})` : '';
+}
+
+const MARKS = {
+  good: 'M5 10.5l3.4 3.4L15 7',
+  okay: 'M10 5v6M10 14.6v.1',
+  bad: 'M6 6l8 8M14 6l-8 8',
+};
+const WORDS = { good: 'Good', okay: 'Could be better', bad: 'Needs fixing' };
+
+/** Builds an element from a tag, a class and its children. Text is always added as text, never as HTML. */
+function el(tag, cls, ...kids) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.append(...kids);
+  return e;
+}
+
+function markOf(state) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('class', `mark ${state}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', WORDS[state]);
+  const p = document.createElementNS(svg.namespaceURI, 'path');
+  for (const [k, v] of Object.entries({ d: MARKS[state], fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) p.setAttribute(k, v);
+  svg.append(p);
+  return svg;
+}
+
+function renderSwipe(changes) {
+  const r = state.result;
+  const now = swipeRisk(r.risk);
+  const then = swipeRisk($('zoom').checked ? r.riskZoom : r.riskCut);
+  for (const [id, app] of [['ig', 'instagram'], ['yt', 'youtube']]) {
+    const after = !changes ? '' : then[app].level === now[app].level
+      ? el('span', '', 'Same when tightened')
+      : el('span', '', el('b', then[app].level, then[app].level), ' when tightened');
+    $(id).replaceChildren(el('b', now[app].level, now[app].level), after);
+  }
+}
+
+function renderContent(data) {
+  const r = state.result;
+  $('notes').replaceChildren(...openingNotes(r).map(n => el('li', '', markOf(n.good ? 'good' : 'bad'), n.text)));
+
+  const q = quality(data.facts);
+  state.quality = q;
+  $('verdict').textContent = `${q.verdict}.`;
+  $('checks').replaceChildren(...q.checks.map(c => el('li', '', markOf(c.state), el('b', '', c.name), el('span', '', c.value), el('span', '', c.note))));
+
+  const b = breakdown(data, r);
+  state.cover = b.cover;
+  $('decoded').textContent = `${b.shots.length === 1 ? 'One shot' : `${b.shots.length} shots, ${secs(b.averageShot)} each on average`}. Something moves ${b.moving}% of the time, and there is sound ${b.heard}% of the time.`;
+  $('shots').replaceChildren(...b.shots.map((s, i) => {
+    const btn = el('button', s.risk >= RULES.risky ? 'bad' : s.risk >= 0.3 ? 'okay' : 'good', el('b', '', `Shot ${i + 1}`), el('span', '', `${secs(s.to - s.from)} long`));
+    btn.addEventListener('click', () => playPart(s, 0));
+    return el('li', '', btn);
+  }));
+  $('colours').replaceChildren(...b.colours.map(c => { const i = el('i'); i.style.background = c; return i; }));
+  $('cover-at').textContent = `At ${secs(b.cover)}`;
+}
+
+async function drawCover() {
+  const url = state.url;
+  try {
+    const v = await openVideo(url);
+    await seek(v, state.cover);
+    if (url !== state.url) return; // another reel was opened meanwhile
+    const c = $('cover');
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+  } catch { /* the frame stays empty, the rest of the report still works */ }
+}
+
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function pickTab(name, focus) {
+  for (const t of tabs) {
+    const on = t.id === `tab-${name}`;
+    t.setAttribute('aria-selected', on);
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = !on;
+    if (on && focus) t.focus();
+  }
 }
 
 function drawGraph() {
@@ -183,10 +271,10 @@ function atEnd() {
   return video.currentTime >= last - 0.08;
 }
 
-function playPart(f) {
+function playPart(f, lead = 0.4) {
   setMode('original');
-  state.stopAt = Math.min(state.result.duration, f.to + 0.4);
-  play(Math.max(0, f.from - 0.4));
+  state.stopAt = Math.min(state.result.duration, f.to + (lead || -0.03));
+  play(Math.max(0, f.from - lead));
 }
 
 function togglePlay() {
@@ -227,13 +315,17 @@ async function save() {
 
 async function copy() {
   const r = state.result;
+  const swipe = swipeRisk(r.risk);
   const text = [`${state.name}: pacing score ${r.score}${modes[1].disabled ? '' : `, ${tightScore()} tightened`}`,
+    `Swipe risk: Instagram ${swipe.instagram.level}, YouTube ${swipe.youtube.level}`,
+    `Quality: ${state.quality.verdict}`,
+    ...state.quality.checks.filter(c => c.state !== 'good').map(c => `${c.name}, ${c.value}: ${c.note}`),
     ...r.fixes.map(f => `${f.from.toFixed(1)} to ${secs(f.to)}: ${f.title}. ${f.why}`)].join('\n');
   try {
     await navigator.clipboard.writeText(text);
-    $('status').textContent = 'Fix list copied.';
+    $('status').textContent = 'Report copied.';
   } catch {
-    $('status').textContent = "The fix list couldn't be copied. Allow clipboard access and try again.";
+    $('status').textContent = "The report couldn't be copied. Allow clipboard access and try again.";
   }
 }
 
@@ -274,6 +366,24 @@ video.addEventListener('click', togglePlay);
 $('zoom').addEventListener('change', renderTight);
 $('save').addEventListener('click', save);
 $('copy').addEventListener('click', copy);
+$('save-cover').addEventListener('click', () => $('cover').toBlob(blob => {
+  if (!blob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${state.name}-cover.jpg`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  $('status').textContent = 'Cover saved to your downloads.';
+}, 'image/jpeg', 0.94));
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => pickTab(t.id.slice(4)));
+  t.addEventListener('keydown', e => {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    pickTab(tabs[(to + tabs.length) % tabs.length].id.slice(4), true);
+  });
+});
 modes.forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); state.stopAt = null; play(0); }));
 video.addEventListener('play', () => { $('play').textContent = 'Pause'; video.parentElement.classList.add('playing'); follow(); });
 video.addEventListener('pause', () => { $('play').textContent = 'Play'; video.parentElement.classList.remove('playing'); });

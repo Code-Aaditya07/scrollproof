@@ -100,7 +100,44 @@ h1{font-size:clamp(46px,7.4vw,104px);line-height:.94;font-weight:560;letter-spac
 .k-risk{background:var(--risk)}.k-mid{background:var(--slip)}.k-hold{background:var(--hold)}.k-zoom{background:var(--zoom)}
 .k-dead{background:repeating-linear-gradient(-45deg,#4b5865 0 2.5px,#b4bfca 2.5px 5px)}
 
-#fix-head{font-size:27px;line-height:1.1;font-weight:560;letter-spacing:-.03em;margin:0 0 14px}
+/* Report tabs */
+.tabs{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--hair);overflow-x:auto;scrollbar-width:none}
+.tabs button{position:relative;flex:none;padding:4px 14px 16px;font:560 19px/1.2 var(--display);letter-spacing:-.015em;color:var(--soft);transition:color .2s}
+.tabs button:first-child{padding-left:0}
+.tabs button:hover,.tabs [aria-selected=true]{color:#fff}
+.tabs [aria-selected=true]::after{content:"";position:absolute;inset:auto 14px 0;height:2.5px;border-radius:2px;background:#fff}
+.tabs button:first-child::after{left:0}
+.tabs :focus-visible{outline-offset:-3px;border-radius:8px}
+h3{font:560 18px/1.25 var(--display);letter-spacing:-.015em;margin:0}
+.calm{font-size:18px;line-height:1.5;margin:0 0 18px;max-width:58ch;text-wrap:pretty}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:28px}
+.app{padding:20px;border-radius:18px;background:rgba(6,10,15,.36)}
+.app p{margin:0;color:var(--soft)}
+.app .level{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:14px 0 12px;color:var(--soft)}
+.level b{font:520 44px/1 var(--display);letter-spacing:-.035em}
+.High,.bad{color:var(--risk)}.Medium,.okay{color:var(--slip)}.Low,.good{color:var(--hold)}
+.level span b{font-size:20px;letter-spacing:-.01em}
+.marks,#checks,#shots{list-style:none;margin:0;padding:0}
+.marks{margin-top:10px}
+.marks li{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;padding:7px 0}
+.mark{width:20px;height:20px;margin-top:2px}
+#checks li{display:grid;grid-template-columns:20px 118px 150px minmax(0,1fr);gap:4px 14px;padding:14px 0;border-top:1px solid var(--hair)}
+#checks b{font-weight:600}
+#checks span:last-child{color:var(--soft)}
+.inside{display:grid;grid-template-columns:172px minmax(0,1fr);gap:30px}
+figure{margin:0}
+#cover{display:block;width:100%;border-radius:16px;box-shadow:0 0 0 1px var(--hair)}
+figcaption{display:grid;gap:2px;justify-items:start;margin-top:12px}
+figcaption b{font-weight:600}
+figcaption span{color:var(--soft)}
+figcaption .second{margin-top:10px;padding:9px 18px}
+#shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:12px 0 26px;max-height:236px;overflow-y:auto}
+#shots button{width:100%;text-align:left;padding:10px 12px;border-radius:12px;background:rgba(6,10,15,.36);border-left:4px solid currentColor;line-height:1.35;font-variant-numeric:tabular-nums;transition:background .2s}
+#shots button:hover{background:rgba(255,255,255,.12)}
+#shots b{display:block;font-weight:600;color:#fff}
+#shots span{font-size:14px;color:var(--soft)}
+#colours{display:flex;height:44px;margin-top:12px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--hair)}
+#colours i{flex:1}
 #fixes{list-style:none;margin:0 -14px;padding:0}
 #fixes li+li{border-top:1px solid var(--hair)}
 #fixes button{display:grid;grid-template-columns:118px minmax(0,1fr);gap:1px 18px;width:100%;text-align:left;padding:15px 14px;border-radius:14px;transition:background .2s}
@@ -120,6 +157,9 @@ h1{font-size:clamp(46px,7.4vw,104px);line-height:.94;font-weight:560;letter-spac
   #result{grid-template-columns:minmax(0,1fr)}
   .stage{position:static;max-width:340px;width:100%;margin:auto}.screen video{max-height:54vh}
   .panel{padding:22px 18px}.reading-panel{padding:30px 24px}
+  .apps,.inside{grid-template-columns:minmax(0,1fr)}figure{max-width:190px}
+  .tabs button{font-size:17px;padding-inline:9px}.tabs [aria-selected=true]::after{inset-inline:9px}
+  #checks li{grid-template-columns:20px minmax(0,1fr) auto}#checks span:last-child{grid-column:2/-1}
   #fixes button{grid-template-columns:minmax(0,1fr)}#fixes span{grid-column:1}
   .scale{flex-wrap:wrap}.key{order:3;flex-basis:100%;justify-content:flex-start}
 }

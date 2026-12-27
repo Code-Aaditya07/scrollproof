@@ -162,6 +162,8 @@ export function analyse({ frames, db, duration }, rules = RULES) {
     keep,
     score: scoreOf(risk, rules),
     zooms,
+    riskCut,
+    riskZoom,
     scoreCut: scoreOf(riskCut, rules),   // dead air removed
     scoreAfter: scoreOf(riskZoom, rules), // dead air removed and zooms added
     durationAfter: keep.reduce((s, k) => s + k.to - k.from, 0),

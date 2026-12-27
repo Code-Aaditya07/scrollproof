@@ -70,15 +70,46 @@
 
       </div>
       <div class="panel glass">
-      <h2 id="fix-head">What to fix first</h2>
-      <ol id="fixes"></ol>
+      <div class="tabs" role="tablist" aria-label="Report">
+        <button role="tab" id="tab-fixes" aria-controls="view-fixes" aria-selected="true">What to fix</button>
+        <button role="tab" id="tab-swipe" aria-controls="view-swipe" aria-selected="false" tabindex="-1">Swipe risk</button>
+        <button role="tab" id="tab-quality" aria-controls="view-quality" aria-selected="false" tabindex="-1">Quality</button>
+        <button role="tab" id="tab-breakdown" aria-controls="view-breakdown" aria-selected="false" tabindex="-1">Breakdown</button>
+      </div>
+
+      <div role="tabpanel" id="view-fixes" aria-labelledby="tab-fixes">
+        <p id="no-fixes" class="calm">Nothing needs fixing. The pacing holds all the way through.</p>
+        <ol id="fixes"></ol>
+      </div>
+
+      <div role="tabpanel" id="view-swipe" aria-labelledby="tab-swipe" hidden>
+        <div class="apps">
+          <div class="app"><h3>Instagram Reels</h3><p class="level" id="ig"></p><p>Instagram counts who leaves in the first 3 seconds, so the opening decides this.</p></div>
+          <div class="app"><h3>YouTube Shorts</h3><p class="level" id="yt"></p><p>YouTube compares viewed with swiped away, so the opening and the rest both count.</p></div>
+        </div>
+        <h3>Why</h3>
+        <ul id="notes" class="marks"></ul>
+      </div>
+
+      <div role="tabpanel" id="view-quality" aria-labelledby="tab-quality" hidden>
+        <p id="verdict" class="calm"></p>
+        <ul id="checks"></ul>
+      </div>
+
+      <div role="tabpanel" id="view-breakdown" aria-labelledby="tab-breakdown" hidden>
+        <p id="decoded" class="calm"></p>
+        <div class="inside">
+          <figure><canvas id="cover"></canvas><figcaption><b>Best cover frame</b><span id="cover-at"></span><button id="save-cover" class="second">Save cover</button></figcaption></figure>
+          <div><h3>Shots</h3><ol id="shots"></ol><h3>Main colours</h3><div id="colours"></div></div>
+        </div>
+      </div>
 
       <div class="actions">
         <button id="save" class="second">Save tightened video</button>
-        <button id="copy" class="second">Copy fix list</button>
+        <button id="copy" class="second">Copy report</button>
         <span id="status" role="status"></span>
       </div>
-      <p class="honest">The score is an estimate from movement, cuts and sound. It can't judge your topic, your words or your audience.</p>
+      <p class="honest">These are estimates from movement, cuts, sound and picture quality, not numbers from Instagram or YouTube. They can't judge your topic, your words or your audience.</p>
       </div>
     </div>
   </section>
