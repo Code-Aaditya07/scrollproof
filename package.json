@@ -1,0 +1,11 @@
+{
+  "name": "scrollproof",
+  "version": "1.0.0",
+  "description": "Find where viewers are likely to scroll away from your reel, before you post it.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test test/analyse.test.js"
+  }
+}
